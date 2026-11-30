@@ -4,6 +4,8 @@ NetBox plugin that shows the site hierarchy as a collapsible tree: regions › s
 locations (buildings › floors › rooms) › racks. Every node shows its status and how many sites,
 locations, racks and devices lie below it, each count linking to the filtered NetBox list.
 
+<img src="docs/tree-page.png" alt="Tree page: regions down to rooms, with counts and the fixme-verify tag counted per subtree" width="760">
+
 Status: **early version (0.1)**. Read-only, it creates no models and no migrations.
 
 ## Why
@@ -27,6 +29,8 @@ covers this; the closest, netbox-folderview, does a tree for IP prefixes only.
   of sites, locations, racks and devices carrying it in its subtree, the node itself included
   (breakdown on hover). Nodes that carry the tag themselves show it as a badge. So a problem spot
   is visible from the top region down. The choice is in the URL (`?tag=fixme`), links can be shared.
+  <img src="docs/tree-tab.png" alt="Tree tab on a site, counting the fixme-name tag" width="620">
+
 - Racks are the leaves; devices appear as counts only, linking to the device list.
 - Children load only when a node is opened (`<details>` + htmx, which NetBox already ships).
 
@@ -70,5 +74,4 @@ After code changes: `docker compose up -d --force-recreate netbox`.
 
 ## Ideas
 
-- Filter "only branches with the tag".
 - Devices without a rack as leaves below locations.
