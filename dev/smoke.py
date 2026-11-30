@@ -54,10 +54,11 @@ try:
             'Schweiz': (3, 36, 32, 34, True),
             'Sites without region': (1, 1, 0, 0, True),
         })
-        expect('roots by group', b.roots('group'), {
+        bulk = Region.objects.filter(slug='bulk').exists()  # bulk.py sites have no group
+        expect('roots by group', [n for n in b.roots('group') if not (bulk and n.kind == 'nogroup')], {
             'Campus': (1, 32, 25, 26, True),
             'Rechenzentren': (1, 4, 6, 6, True),
-            'Sites without group': (2, 1, 1, 2, True),
+            **({} if bulk else {'Sites without group': (2, 1, 1, 2, True)}),
         })
         expect('Schweiz', b.children('region', Region.objects.get(name='Schweiz')), {
             'Bern': (2, 32, 26, 28, True),
@@ -119,6 +120,10 @@ try:
             html = r.content.decode()
             check(r.status_code == 200 and 'lt-tree' in html and str(obj.name) in html,
                   f'tree tab on {obj._meta.model_name} (status {r.status_code})')
+        i = html.find('href="/plugins/location-tree/"')
+        check(html.count('href="/plugins/location-tree/"') == 1
+              and html.find('href="/dcim/locations/"') < i < html.find('href="/tenancy/tenants/"'),
+              'menu entry once, under Organization › Sites after Locations')
         r = c.get(campus.get_absolute_url())
         check('/tree/' in r.content.decode(), 'site page shows the Tree tab')
 

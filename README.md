@@ -17,8 +17,10 @@ covers this; the closest, netbox-folderview, does a tree for IP prefixes only.
 
 - A **Tree** tab on region, site group, site and location pages. The tree starts at the object and
   shows everything below it.
-- A **Location Tree** page (Plugins menu) with the whole tree from the root regions, plus *Sites
-  without region*. A toggle switches to site groups as the top levels.
+- A **Location Tree** page with the whole tree from the root regions, plus *Sites
+  without region*. A toggle switches to site groups as the top levels. The menu entry sits under
+  *Organization › Sites*, after *Locations*. NetBox has no API for that, so the plugin appends it to
+  the core menu at startup; if the core menu layout changes, it falls back to the Plugins menu.
 - Per node: link, status badge (sites, locations, racks), counts of sites / locations / racks /
   devices in the subtree. A count links to the NetBox list filtered to exactly those objects.
 - Children load only when a node is opened (`<details>` + htmx, which NetBox already ships).
@@ -39,6 +41,7 @@ PLUGINS = ["netbox_location_tree"]
 PLUGINS_CONFIG = {
     "netbox_location_tree": {
         "max_children": 500,  # children per group rendered on one expand
+        "organization_menu": True,  # False: entry in the Plugins menu instead of Organization › Sites
     },
 }
 ```

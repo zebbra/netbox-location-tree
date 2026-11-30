@@ -14,6 +14,8 @@ class LocationTreeConfig(PluginConfig):
     default_settings = {
         # Children rendered per group (sub-nodes, sites, racks) on one expand; the rest link to the list view
         'max_children': 500,
+        # Menu entry under Organization › Sites; False puts it in the Plugins menu
+        'organization_menu': True,
     }
 
     def ready(self):
