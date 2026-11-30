@@ -77,4 +77,21 @@ for obj in (thun, Location.objects.get(name='A Raum 101'), Rack.objects.get(name
             Device.objects.get(name='sw-thun-01')):
     obj.tags.add(fixme)
 
+# Tags as netbox-bossy-sync sets them
+FIXME = {
+    'fixme-verify': [Site.objects.get(name='RZ Zuerich West'), Location.objects.get(name='B 2. OG'),
+                     Location.objects.get(name='B Raum 203'), Device.objects.get(name='sw-bern-b101')],
+    'fixme-orphaned': [Rack.objects.get(name='Bern Freiluft'), Device.objects.get(name='fw-thun-01')],
+    'fixme-name': [Location.objects.get(name='Lager'), Location.objects.get(name='A Raum 304')],
+    'fixme-floor-conflict': [Location.objects.get(name='A 3. OG')],
+    'fixme-no-region': [lab],
+    'fixme-empty-room': [Location.objects.get(name='Werkstatt')],
+    'fixme-duplicate': [Rack.objects.get(name='RZ-2-02')],
+    'fixme-moved': [Device.objects.get(name='srv-rz-2-03')],
+}
+for slug, objs in FIXME.items():
+    tag = get(Tag, slug=slug, defaults={'name': slug, 'color': 'ff5722'})
+    for obj in objs:
+        obj.tags.add(tag)
+
 print('seeded')

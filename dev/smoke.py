@@ -107,6 +107,13 @@ try:
         expect_tagged('A 1. OG', t.children('location', Location.objects.get(name='A 1. OG')), {
             'A Raum 101': (1, ['fixme']), 'A Raum 102': (0, []), 'A Raum 103': (0, []), 'A Raum 104': (0, []),
         })
+        v = TreeBuilder(admin, tag='fixme-verify')
+        expect_tagged('fixme-verify Schweiz', v.children('region', Region.objects.get(name='Schweiz')), {
+            'Bern': (3, []), 'Zuerich': (1, []),
+        })
+        expect_tagged('fixme-verify Bern Campus', v.children('site', campus), {
+            'Gebaeude A': (0, []), 'Gebaeude B': (3, []), 'Bern Freiluft': (0, []),
+        })
         check(t.children('region', Region.objects.get(name='Schweiz'))[0].tagged.title
               == '1 site, 1 location, 1 device', 'tagged breakdown title')
         check('?tag=fixme' in t.children('region', Region.objects.get(name='Bern'))[0].children_url,

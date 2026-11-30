@@ -1,10 +1,27 @@
 # Load test data: one region with 30 sites x 1000 locations (10 buildings x 10 floors x 9 rooms + parents),
-# one rack and one device per room. Run once after seed.py:
+# one rack and one device per room, every 50th location and device tagged fixme-verify. Run after seed.py:
 #   docker compose exec netbox sh -c '/opt/netbox/venv/bin/python /opt/netbox/netbox/manage.py shell < /demo/bulk.py'
+from django.contrib.contenttypes.models import ContentType
+
 from dcim.models import Device, DeviceRole, DeviceType, Location, Rack, Region, Site
+from extras.models import Tag, TaggedItem
+
+
+def tag_every(model, step, tag):
+    ct = ContentType.objects.get_for_model(model)
+    done = set(TaggedItem.objects.filter(content_type=ct, tag=tag).values_list('object_id', flat=True))
+    ids = model.objects.filter(site__region__slug='bulk').order_by('pk').values_list('pk', flat=True)[::step]
+    TaggedItem.objects.bulk_create([
+        TaggedItem(content_type=ct, object_id=pk, tag=tag) for pk in ids if pk not in done
+    ])
+
 
 if Region.objects.filter(slug='bulk').exists():
-    raise SystemExit('bulk data exists')
+    print('bulk data exists, only tagging')
+    tag = Tag.objects.get(slug='fixme-verify')
+    tag_every(Location, 50, tag)
+    tag_every(Device, 50, tag)
+    raise SystemExit
 
 region = Region(name='Bulk', slug='bulk')
 region.save()
@@ -40,4 +57,7 @@ for s in range(30):
     print(site.name, len(locs), 'locations')
 
 Location.objects.rebuild()
+tag = Tag.objects.get(slug='fixme-verify')
+tag_every(Location, 50, tag)
+tag_every(Device, 50, tag)
 print('bulk loaded', Location.objects.count(), 'locations')
