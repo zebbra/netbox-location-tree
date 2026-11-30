@@ -5,7 +5,7 @@ from netbox.plugins import PluginMenuItem, get_plugin_config
 logger = logging.getLogger(__name__)
 
 LINK = 'plugins:netbox_location_tree:tree'
-LABEL = 'Location Tree'
+LABEL = 'Tree'
 PERMISSIONS = ['dcim.view_site']
 
 
@@ -24,7 +24,7 @@ def add_to_organization_menu():
             group.items = (*group.items, MenuItem(link=LINK, link_text=LABEL, permissions=PERMISSIONS))
         return True
     except Exception:  # noqa: BLE001  any change in the core menu
-        logger.warning('Organization menu not found, Location Tree goes to the Plugins menu')
+        logger.warning('Organization menu not found, Tree goes to the Plugins menu')
         return False
 
 

@@ -3,6 +3,7 @@
 {% block content %}
   {% include 'netbox_location_tree/_styles.html' %}
   <div class="card">
+    <div class="card-header d-flex justify-content-end">{% include 'netbox_location_tree/_tag_form.html' %}</div>
     <div class="card-body">
       {% include 'netbox_location_tree/_header.html' %}
       <ul class="lt-tree">

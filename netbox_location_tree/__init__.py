@@ -16,6 +16,8 @@ class LocationTreeConfig(PluginConfig):
         'max_children': 500,
         # Menu entry under Organization › Sites; False puts it in the Plugins menu
         'organization_menu': True,
+        # Tag slug counted in the "Tagged" column when the page has no ?tag= selection
+        'default_tag': None,
     }
 
     def ready(self):

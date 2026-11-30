@@ -1,5 +1,6 @@
 # Demo data: a region tree, site groups, a campus with buildings, floors and rooms, a site without region.
 # Idempotent: rerunning keeps existing objects.
+from extras.models import Tag
 from dcim.models import Device, DeviceRole, DeviceType, Location, Manufacturer, Rack, Region, Site, SiteGroup
 
 
@@ -68,5 +69,12 @@ for room_name in ('Serverraum 1', 'Serverraum 2'):
 tree(Location, 'Lager', site=dc, status='retired')
 
 tree(Location, 'Werkstatt', site=lab)
+
+# Tags for the "Count tag" selector
+fixme = get(Tag, slug='fixme', defaults={'name': 'fixme', 'color': 'ff9800'})
+get(Tag, slug='reviewed', defaults={'name': 'reviewed', 'color': '4caf50'})
+for obj in (thun, Location.objects.get(name='A Raum 101'), Rack.objects.get(name='RZ-1-01'),
+            Device.objects.get(name='sw-thun-01')):
+    obj.tags.add(fixme)
 
 print('seeded')

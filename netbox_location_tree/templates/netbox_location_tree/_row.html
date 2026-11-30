@@ -3,7 +3,11 @@
   <i class="mdi {{ node.icon }} text-secondary"></i>
   {% if node.url %}<a href="{{ node.url }}">{{ node.label }}</a>{% else %}<span class="fst-italic">{{ node.label }}</span>{% endif %}
   {% if node.status %}{% badge node.status bg_color=node.status_color %}{% endif %}
+  {% for t in node.tags %}{% tag t %}{% endfor %}
 </span>
 {% for c in node.count_list %}
   <span class="lt-count">{% if c is None %}{% elif c.value %}<a href="{{ c.url }}">{{ c.value }}</a>{% else %}<span class="text-secondary">0</span>{% endif %}</span>
 {% endfor %}
+{% if node.tagged %}
+  <span class="lt-count" title="{{ node.tagged.title }}">{% if node.tagged.total %}<span class="badge text-bg-warning">{{ node.tagged.total }}</span>{% else %}<span class="text-secondary">0</span>{% endif %}</span>
+{% endif %}

@@ -85,6 +85,33 @@ try:
         })
         check(b.node('site', campus.pk).status == 'Active', 'site node has status')
 
+        # Tag counts: objects carrying the tag in the subtree, including the node itself
+        t = TreeBuilder(admin, tag='fixme')
+
+        def tagged(nodes):
+            return {n.label: (n.tagged.total, [x.slug for x in n.tags]) for n in nodes if not n.more}
+
+        def expect_tagged(name, nodes, expected):
+            got = tagged(nodes)
+            check(got == expected, f'tagged {name}' + ('' if got == expected else f': {got}'))
+
+        expect_tagged('roots', [n for n in t.roots() if not n.label.startswith('Bulk')], {
+            'Deutschland': (0, []), 'Schweiz': (4, []), 'Sites without region': (0, []),
+        })
+        expect_tagged('Schweiz', t.children('region', Region.objects.get(name='Schweiz')), {
+            'Bern': (3, []), 'Zuerich': (1, []),
+        })
+        expect_tagged('Bern', t.children('region', Region.objects.get(name='Bern')), {
+            'Bern Campus': (1, []), 'Thun Aussenstelle': (2, ['fixme']),
+        })
+        expect_tagged('A 1. OG', t.children('location', Location.objects.get(name='A 1. OG')), {
+            'A Raum 101': (1, ['fixme']), 'A Raum 102': (0, []), 'A Raum 103': (0, []), 'A Raum 104': (0, []),
+        })
+        check(t.children('region', Region.objects.get(name='Schweiz'))[0].tagged.title
+              == '1 site, 1 location, 1 device', 'tagged breakdown title')
+        check('?tag=fixme' in t.children('region', Region.objects.get(name='Bern'))[0].children_url,
+              'children url keeps the tag')
+
         # Fixed query count per expand, independent of the number of children
         floor = Location.objects.get(name='A 1. OG')
         with CaptureQueriesContext(connection) as q1:
@@ -92,6 +119,9 @@ try:
         with CaptureQueriesContext(connection) as q2:
             b.children('site', campus)
         check(len(q1) == 2 and len(q2) == 2, f'two queries per expand ({len(q1)}, {len(q2)})')
+        with CaptureQueriesContext(connection) as q3:
+            t.children('location', floor)
+        check(len(q3) == 2, f'still two queries per expand with a tag ({len(q3)})')
 
         small = TreeBuilder(admin, max_children=2)
         nodes = small.children('location', Location.objects.get(name='A 1. OG'))
@@ -104,6 +134,16 @@ try:
         html = r.content.decode()
         check(r.status_code == 200 and 'Schweiz' in html and 'Sites without region' in html
               and 'hx-trigger="toggle once"' in html, f'tree page (status {r.status_code})')
+        r = c.get('/plugins/location-tree/?tag=fixme')
+        html = r.content.decode()
+        check(r.status_code == 200 and 'Tagged' in html and 'children/region/' in html and '?tag=fixme' in html
+              and 'value="fixme" selected' in html, f'tree page with tag ({r.status_code})')
+        r = c.get(f'/plugins/location-tree/children/site/{campus.pk}/?tag=fixme')
+        check(r.status_code == 200 and 'text-bg-warning' in r.content.decode(), 'children fragment with tag')
+        r = c.get('/plugins/location-tree/?tag=nope')
+        check(r.status_code == 200 and 'Tagged' not in r.content.decode(), 'unknown tag is ignored')
+        r = c.get(campus.get_absolute_url() + 'tree/?tag=fixme')
+        check(r.status_code == 200 and 'Tagged' in r.content.decode(), 'tab with tag')
         r = c.get('/plugins/location-tree/?by=group')
         check(r.status_code == 200 and 'Rechenzentren' in r.content.decode(), f'tree page by group ({r.status_code})')
         r = c.get(f'/plugins/location-tree/children/site/{campus.pk}/')

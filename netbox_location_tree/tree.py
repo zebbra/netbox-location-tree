@@ -7,10 +7,11 @@ children it has. Subtrees of regions, site groups and locations use the MPTT col
 from dataclasses import dataclass, field
 from urllib.parse import urlencode
 
-from django.db.models import F, Func, IntegerField, OuterRef, Subquery
+from django.db.models import Exists, F, Func, IntegerField, OuterRef, Subquery
 from django.urls import reverse
 
 from dcim.models import Device, Location, Rack, Region, Site, SiteGroup
+from extras.models import Tag
 
 COUNT_KEYS = ('sites', 'locations', 'racks', 'devices')
 LIST_VIEWS = {
@@ -19,6 +20,8 @@ LIST_VIEWS = {
     'racks': 'dcim:rack_list',
     'devices': 'dcim:device_list',
 }
+
+MODELS = {'sites': Site, 'locations': Location, 'racks': Rack, 'devices': Device}
 
 # Pseudo nodes for sites that have no region (or no site group)
 NO_REGION = 'noregion'
@@ -40,6 +43,20 @@ class Count:
 
 
 @dataclass
+class Tagged:
+    """Objects carrying the selected tag, per count key, in the subtree including the node."""
+    counts: dict
+
+    @property
+    def total(self):
+        return sum(self.counts.values())
+
+    @property
+    def title(self):
+        return ', '.join(f'{v} {TAG_LABELS[k][v != 1]}' for k, v in self.counts.items() if v)
+
+
+@dataclass
 class Node:
     kind: str
     pk: object
@@ -50,6 +67,9 @@ class Node:
     counts: dict = field(default_factory=dict)
     has_children: bool = False
     more: int = 0  # set on the "N more" placeholder node
+    query: str = ''  # tag selection, passed on to the children request
+    tagged: Tagged | None = None  # only with a tag selection
+    tags: list = field(default_factory=list)  # the selected tag, if the object itself carries it
 
     @property
     def count_list(self):
@@ -57,7 +77,8 @@ class Node:
 
     @property
     def children_url(self):
-        return reverse('plugins:netbox_location_tree:children', kwargs={'kind': self.kind, 'pk': self.pk})
+        url = reverse('plugins:netbox_location_tree:children', kwargs={'kind': self.kind, 'pk': self.pk})
+        return f'{url}?{self.query}' if self.query else url
 
     @property
     def icon(self):
@@ -94,118 +115,128 @@ def _list_url(key, **params):
     return reverse(LIST_VIEWS.get(key, key)) + '?' + urlencode(params)
 
 
+TAG_LABELS = {'sites': ('site', 'sites'), 'locations': ('location', 'locations'), 'racks': ('rack', 'racks'),
+              'devices': ('device', 'devices')}
+
+SELF = {'pk': OuterRef('pk')}
+
+
+def _scopes(kind):
+    """Per count key: filters that match the objects below a node of this kind (correlated to the node).
+
+    Keys missing here are not counted for the kind. `self_key` is the key the node itself belongs to; it
+    counts only for tagged objects (a tagged site counts on its own row).
+    """
+    if kind in ('region', 'sitegroup'):
+        f = 'region' if kind == 'region' else 'group'
+        site = _subtree(f'site__{f}__')
+        return {'sites': _subtree(f'{f}__'), 'locations': site, 'racks': site, 'devices': site}, None
+    if kind == 'site':
+        site = {'site': OuterRef('pk')}
+        return {'locations': site, 'racks': site, 'devices': site}, 'sites'
+    if kind == 'location':
+        below = {'tree_id': OuterRef('tree_id'), 'lft__gt': OuterRef('lft'), 'lft__lt': OuterRef('rght')}
+        loc = _subtree('location__')
+        return {'locations': below, 'racks': loc, 'devices': loc}, 'locations'
+    if kind == 'rack':
+        return {'devices': {'rack': OuterRef('pk')}}, 'racks'
+    raise ValueError(kind)
+
+
 class TreeBuilder:
-    def __init__(self, user, max_children=500):
+    def __init__(self, user, max_children=500, tag=None):
         self.user = user
         self.max_children = max_children
+        self.tag = tag  # slug; objects carrying it are counted in the "Tagged" column
+        self.query = urlencode({'tag': tag}) if tag else ''
+        self.tag_obj = Tag.objects.get(slug=tag) if tag else None
 
     def qs(self, model):
         return model.objects.restrict(self.user, 'view')
 
+    def tagged_qs(self, key):
+        return self.qs(MODELS[key]).filter(tags__slug=self.tag)
+
     # Annotated child querysets per kind
 
+    def annotated(self, kind, **filters):
+        scopes, self_key = _scopes(kind)
+        ann = {f'n_{k}': _count(self.qs(MODELS[k]), **f) for k, f in scopes.items()}
+        qs = self.qs(KINDS[kind]).filter(**filters)
+        if self.tag:
+            for k, f in scopes.items():
+                if k == self_key:  # location: the subtree including the location itself
+                    f = _subtree('')
+                ann[f't_{k}'] = _count(self.tagged_qs(k), **f)
+            if self_key and f't_{self_key}' not in ann:
+                ann[f't_{self_key}'] = _count(self.tagged_qs(self_key), **SELF)
+            ann['own_tag'] = Exists(KINDS[kind].objects.filter(pk=OuterRef('pk'), tags__slug=self.tag))
+        return qs.annotate(**ann).order_by('name')
+
     def regions(self, **filters):
-        sub = _subtree('region__')
-        site_sub = _subtree('site__region__')
-        return self.qs(Region).filter(**filters).annotate(
-            n_sites=_count(self.qs(Site), **sub),
-            n_locations=_count(self.qs(Location), **site_sub),
-            n_racks=_count(self.qs(Rack), **site_sub),
-            n_devices=_count(self.qs(Device), **site_sub),
-        ).order_by('name')
+        return self.annotated('region', **filters)
 
     def sitegroups(self, **filters):
-        sub = _subtree('group__')
-        site_sub = _subtree('site__group__')
-        return self.qs(SiteGroup).filter(**filters).annotate(
-            n_sites=_count(self.qs(Site), **sub),
-            n_locations=_count(self.qs(Location), **site_sub),
-            n_racks=_count(self.qs(Rack), **site_sub),
-            n_devices=_count(self.qs(Device), **site_sub),
-        ).order_by('name')
+        return self.annotated('sitegroup', **filters)
 
     def sites(self, **filters):
-        site = {'site': OuterRef('pk')}
-        return self.qs(Site).filter(**filters).annotate(
-            n_locations=_count(self.qs(Location), **site),
-            n_racks=_count(self.qs(Rack), **site),
-            n_devices=_count(self.qs(Device), **site),
-        ).order_by('name')
+        return self.annotated('site', **filters)
 
     def locations(self, **filters):
-        loc_sub = _subtree('location__')
-        return self.qs(Location).filter(**filters).annotate(
-            n_locations=_count(
-                self.qs(Location), tree_id=OuterRef('tree_id'), lft__gt=OuterRef('lft'), lft__lt=OuterRef('rght'),
-            ),
-            n_racks=_count(self.qs(Rack), **loc_sub),
-            n_devices=_count(self.qs(Device), **loc_sub),
-        ).order_by('name')
+        return self.annotated('location', **filters)
 
     def racks(self, **filters):
-        return self.qs(Rack).filter(**filters).annotate(
-            n_devices=_count(self.qs(Device), rack=OuterRef('pk')),
-        ).order_by('name')
+        return self.annotated('rack', **filters)
 
     # Nodes
 
-    def _counts(self, obj, keys, **params):
-        return {k: Count(getattr(obj, f'n_{k}'), _list_url(k, **params)) for k in keys}
+    def _node(self, kind, obj, list_params, **kw):
+        keys = [k for k in COUNT_KEYS if hasattr(obj, f'n_{k}')]
+        node = Node(
+            kind, obj.pk, obj.name, obj.get_absolute_url(),
+            counts={k: Count(getattr(obj, f'n_{k}'), _list_url(k, **list_params)) for k in keys},
+            query=self.query, **kw,
+        )
+        if self.tag:
+            node.tagged = Tagged({k: getattr(obj, f't_{k}') for k in COUNT_KEYS if hasattr(obj, f't_{k}')})
+            node.tags = [self.tag_obj] if obj.own_tag else []
+        return node
+
+    def _status(self, obj):
+        return {'status': obj.get_status_display(), 'status_color': obj.get_status_color()}
 
     def region_node(self, r):
-        return Node(
-            'region', r.pk, r.name, r.get_absolute_url(),
-            counts=self._counts(r, COUNT_KEYS, region_id=r.pk),
-            has_children=r.rght - r.lft > 1 or r.n_sites > 0,
-        )
+        return self._node('region', r, {'region_id': r.pk}, has_children=r.rght - r.lft > 1 or r.n_sites > 0)
 
     def sitegroup_node(self, g):
-        return Node(
-            'sitegroup', g.pk, g.name, g.get_absolute_url(),
-            counts=self._counts(g, COUNT_KEYS, site_group_id=g.pk),
-            has_children=g.rght - g.lft > 1 or g.n_sites > 0,
-        )
+        return self._node('sitegroup', g, {'site_group_id': g.pk}, has_children=g.rght - g.lft > 1 or g.n_sites > 0)
 
     def site_node(self, s):
-        return Node(
-            'site', s.pk, s.name, s.get_absolute_url(), s.get_status_display(), s.get_status_color(),
-            counts=self._counts(s, COUNT_KEYS[1:], site_id=s.pk),
-            has_children=s.n_locations > 0 or s.n_racks > 0,
-        )
+        return self._node('site', s, {'site_id': s.pk}, has_children=s.n_locations > 0 or s.n_racks > 0,
+                          **self._status(s))
 
     def location_node(self, loc):
-        counts = self._counts(loc, COUNT_KEYS[1:], location_id=loc.pk)
-        counts['locations'].url = _list_url('locations', ancestor_id=loc.pk)
-        return Node(
-            'location', loc.pk, loc.name, loc.get_absolute_url(), loc.get_status_display(), loc.get_status_color(),
-            counts=counts,
-            has_children=loc.n_locations > 0 or loc.n_racks > 0,
-        )
+        node = self._node('location', loc, {'location_id': loc.pk},
+                          has_children=loc.n_locations > 0 or loc.n_racks > 0, **self._status(loc))
+        node.counts['locations'].url = _list_url('locations', ancestor_id=loc.pk)
+        return node
 
     def rack_node(self, rack):
-        return Node(
-            'rack', rack.pk, rack.name, rack.get_absolute_url(), rack.get_status_display(), rack.get_status_color(),
-            counts=self._counts(rack, ('devices',), rack_id=rack.pk),
-        )
+        return self._node('rack', rack, {'rack_id': rack.pk}, **self._status(rack))
 
     def _no_parent_node(self, kind, label, filter_key, param):
-        qs = self.qs(Site).filter(**{f'{filter_key}__isnull': True})
-        if not qs.exists():
+        sites = {f'{filter_key}__isnull': True}
+        below = {f'site__{filter_key}__isnull': True}
+        if not self.qs(Site).filter(**sites).exists():
             return None
-        n_sites = qs.count()
-        return Node(
-            kind, 0, label,
-            counts={
-                'sites': Count(n_sites, _list_url('sites', **{param: 'null'})),
-                'locations': Count(self.qs(Location).filter(**{f'site__{filter_key}__isnull': True}).count(),
-                                   _list_url('locations', **{param: 'null'})),
-                'racks': Count(self.qs(Rack).filter(**{f'site__{filter_key}__isnull': True}).count(),
-                               _list_url('racks', **{param: 'null'})),
-                'devices': Count(self.qs(Device).filter(**{f'site__{filter_key}__isnull': True}).count(),
-                                 _list_url('devices', **{param: 'null'})),
-            },
-            has_children=True,
-        )
+        counts, tagged = {}, {}
+        for k in COUNT_KEYS:
+            f = sites if k == 'sites' else below
+            counts[k] = Count(self.qs(MODELS[k]).filter(**f).count(), _list_url(k, **{param: 'null'}))
+            if self.tag:
+                tagged[k] = self.tagged_qs(k).filter(**f).count()
+        return Node(kind, 0, label, counts=counts, has_children=True, query=self.query,
+                    tagged=Tagged(tagged) if self.tag else None)
 
     def _take(self, qs, make, more_url):
         """Nodes for the first max_children rows, plus a placeholder pointing to the full list."""
@@ -228,11 +259,7 @@ class TreeBuilder:
 
     def node(self, kind, pk):
         """The annotated node of one object, or None if it does not exist or is not visible."""
-        qs = {
-            'region': self.regions, 'sitegroup': self.sitegroups, 'site': self.sites,
-            'location': self.locations, 'rack': self.racks,
-        }[kind](pk=pk)
-        obj = qs.first()
+        obj = self.annotated(kind, pk=pk).first()
         return getattr(self, f'{kind}_node')(obj) if obj else None
 
     def children(self, kind, obj=None):

@@ -17,12 +17,17 @@ covers this; the closest, netbox-folderview, does a tree for IP prefixes only.
 
 - A **Tree** tab on region, site group, site and location pages. The tree starts at the object and
   shows everything below it.
-- A **Location Tree** page with the whole tree from the root regions, plus *Sites
+- A **Tree** page (Organization › Sites › Tree) with the whole tree from the root regions, plus *Sites
   without region*. A toggle switches to site groups as the top levels. The menu entry sits under
   *Organization › Sites*, after *Locations*. NetBox has no API for that, so the plugin appends it to
   the core menu at startup; if the core menu layout changes, it falls back to the Plugins menu.
 - Per node: link, status badge (sites, locations, racks), counts of sites / locations / racks /
   devices in the subtree. A count links to the NetBox list filtered to exactly those objects.
+- **Count tag**: pick one tag (e.g. `fixme`) and every node gets a *Tagged* column with the number
+  of sites, locations, racks and devices carrying it in its subtree, the node itself included
+  (breakdown on hover). Nodes that carry the tag themselves show it as a badge. So a problem spot
+  is visible from the top region down. The choice is in the URL (`?tag=fixme`), links can be shared.
+- Racks are the leaves; devices appear as counts only, linking to the device list.
 - Children load only when a node is opened (`<details>` + htmx, which NetBox already ships).
 
 It is built for large installations (tested with ~30k locations): one expand costs one query per
@@ -42,6 +47,7 @@ PLUGINS_CONFIG = {
     "netbox_location_tree": {
         "max_children": 500,  # children per group rendered on one expand
         "organization_menu": True,  # False: entry in the Plugins menu instead of Organization › Sites
+        "default_tag": None,  # tag slug preselected in "Count tag"
     },
 }
 ```
@@ -64,5 +70,5 @@ After code changes: `docker compose up -d --force-recreate netbox`.
 
 ## Ideas
 
-- Highlight nodes carrying certain tags (e.g. `fixme-*`), configurable.
+- Filter "only branches with the tag".
 - Devices without a rack as leaves below locations.

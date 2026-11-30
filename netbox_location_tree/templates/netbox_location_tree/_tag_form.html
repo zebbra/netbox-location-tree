@@ -1,0 +1,8 @@
+<form method="get" class="d-flex align-items-center gap-2">
+  {% if by %}<input type="hidden" name="by" value="{{ by }}">{% endif %}
+  <label class="text-secondary text-nowrap" for="lt-tag">Count tag</label>
+  <select id="lt-tag" name="tag" class="form-select form-select-sm no-ts" style="min-width: 14rem" onchange="this.form.submit()">
+    <option value="">—</option>
+    {% for t in all_tags %}<option value="{{ t.slug }}"{% if t.slug == selected_tag %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
+  </select>
+</form>
