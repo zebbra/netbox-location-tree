@@ -1,0 +1,14 @@
+<li>
+  {% if node.more %}
+    <div class="lt-row"><span class="lt-chev"></span>
+      <a class="lt-name fst-italic" href="{{ node.url }}">{{ node.more }} more…</a>
+    </div>
+  {% elif node.has_children %}
+    <details hx-get="{{ node.children_url }}" hx-trigger="toggle once" hx-target="find ul" hx-swap="innerHTML">
+      <summary class="lt-row">{% include 'netbox_location_tree/_row.html' %}</summary>
+      <ul><li class="lt-row text-secondary"><span class="lt-chev"></span>Loading…</li></ul>
+    </details>
+  {% else %}
+    <div class="lt-row">{% include 'netbox_location_tree/_row.html' %}</div>
+  {% endif %}
+</li>

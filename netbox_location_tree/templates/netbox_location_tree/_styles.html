@@ -1,0 +1,15 @@
+<style>
+  .lt-tree, .lt-tree ul { list-style: none; margin: 0; padding: 0; }
+  .lt-tree ul { padding-left: 1.25rem; }
+  .lt-tree summary { list-style: none; cursor: pointer; }
+  .lt-tree summary::-webkit-details-marker { display: none; }
+  .lt-row { display: flex; align-items: center; gap: .5rem; padding: .2rem .25rem; border-radius: .25rem; }
+  .lt-row:hover { background: rgba(var(--tblr-primary-rgb), .06); }
+  .lt-chev { width: 1rem; flex: none; transition: transform .1s; color: var(--tblr-secondary); }
+  details[open] > summary .lt-chev { transform: rotate(90deg); }
+  .lt-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lt-count { flex: none; width: 5.5rem; text-align: right; font-variant-numeric: tabular-nums; }
+  .lt-head { font-weight: 600; border-bottom: 1px solid var(--tblr-border-color); margin-bottom: .25rem; }
+  .lt-head:hover { background: none; }
+  @media (max-width: 768px) { .lt-count { width: 3.5rem; } .lt-count .lt-label { display: none; } }
+</style>

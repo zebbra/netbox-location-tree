@@ -1,0 +1,18 @@
+{% extends 'generic/object.html' %}
+
+{% block content %}
+  {% include 'netbox_location_tree/_styles.html' %}
+  <div class="card">
+    <div class="card-body">
+      {% include 'netbox_location_tree/_header.html' %}
+      <ul class="lt-tree">
+        <li>
+          <details open>
+            <summary class="lt-row">{% with node=root %}{% include 'netbox_location_tree/_row.html' %}{% endwith %}</summary>
+            <ul>{% include 'netbox_location_tree/children.html' %}</ul>
+          </details>
+        </li>
+      </ul>
+    </div>
+  </div>
+{% endblock %}

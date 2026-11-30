@@ -1,0 +1,22 @@
+{% extends 'generic/_base.html' %}
+
+{% block title %}Location Tree{% endblock %}
+
+{% block controls %}
+  <div class="btn-group" role="group" aria-label="Group by">
+    <a href="?by=region" class="btn btn-sm {% if by == 'region' %}btn-primary{% else %}btn-outline-primary{% endif %}">By region</a>
+    <a href="?by=group" class="btn btn-sm {% if by == 'group' %}btn-primary{% else %}btn-outline-primary{% endif %}">By site group</a>
+  </div>
+{% endblock %}
+
+{% block content %}
+  {% include 'netbox_location_tree/_styles.html' %}
+  <div class="card">
+    <div class="card-body">
+      {% include 'netbox_location_tree/_header.html' %}
+      <ul class="lt-tree">
+        {% include 'netbox_location_tree/children.html' %}
+      </ul>
+    </div>
+  </div>
+{% endblock %}

@@ -1,0 +1,23 @@
+[project]
+name = "netbox-location-tree"
+version = "0.1.0"
+description = "NetBox plugin with a collapsible tree of regions, site groups, sites, locations and racks"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "Stefan Grosser" }]
+requires-python = ">=3.12"
+classifiers = ["Framework :: Django", "Programming Language :: Python :: 3"]
+
+[project.urls]
+Homepage = "https://github.com/zebbra/netbox-location-tree"
+Repository = "https://github.com/zebbra/netbox-location-tree"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["netbox_location_tree"]
+
+[tool.setuptools.package-data]
+netbox_location_tree = ["templates/**/*.html"]

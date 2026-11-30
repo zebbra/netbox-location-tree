@@ -1,0 +1,72 @@
+# Demo data: a region tree, site groups, a campus with buildings, floors and rooms, a site without region.
+# Idempotent: rerunning keeps existing objects.
+from dcim.models import Device, DeviceRole, DeviceType, Location, Manufacturer, Rack, Region, Site, SiteGroup
+
+
+def get(model_cls, **kw):
+    defaults = kw.pop('defaults', {})
+    return model_cls.objects.get_or_create(**kw, defaults=defaults)[0]
+
+
+def tree(model, name, parent=None, **extra):
+    obj = model.objects.filter(name=name, **extra).first()
+    if obj is None:
+        slug = name.lower().replace(' ', '-').replace('.', '')
+        if 'site' in extra:
+            slug = f'{extra["site"].slug}-{slug}'
+        obj = model(name=name, slug=slug, parent=parent, **extra)
+        obj.save()
+    return obj
+
+
+ch = tree(Region, 'Schweiz')
+bern = tree(Region, 'Bern', ch)
+zh = tree(Region, 'Zuerich', ch)
+tree(Region, 'Deutschland')  # empty region
+campus_group = tree(SiteGroup, 'Campus')
+dc_group = tree(SiteGroup, 'Rechenzentren')
+
+campus = get(Site, name='Bern Campus', defaults={'slug': 'bern-campus', 'region': bern, 'group': campus_group})
+thun = get(Site, name='Thun Aussenstelle', defaults={'slug': 'thun', 'region': bern, 'status': 'planned'})
+dc = get(Site, name='RZ Zuerich West', defaults={'slug': 'rz-zuerich-west', 'region': zh, 'group': dc_group})
+lab = get(Site, name='Labor', defaults={'slug': 'labor'})  # no region, no group
+
+mf = get(Manufacturer, name='Generic', defaults={'slug': 'generic'})
+sw_t = get(DeviceType, manufacturer=mf, model='Switch 48', defaults={'slug': 'switch-48'})
+sw_role = get(DeviceRole, name='Switch', defaults={'slug': 'switch'})
+
+
+def device(name, site, location=None, rack=None):
+    return get(Device, name=name, defaults={
+        'device_type': sw_t, 'role': sw_role, 'site': site, 'location': location, 'rack': rack})
+
+
+# Bern Campus: 2 buildings x 3 floors x 4 rooms, one rack per room, one switch per rack
+for b in ('Gebaeude A', 'Gebaeude B'):
+    bldg = tree(Location, b, site=campus)
+    for f in range(1, 4):
+        floor = tree(Location, f'{b[-1]} {f}. OG', bldg, site=campus)
+        for r in range(1, 5):
+            room = tree(Location, f'{b[-1]} Raum {f}0{r}', floor, site=campus)
+            rack = get(Rack, name=f'R-{b[-1]}{f}0{r}', site=campus, defaults={'location': room})
+            device(f'sw-bern-{b[-1].lower()}{f}0{r}', campus, room, rack)
+    device(f'ap-bern-{b[-1].lower()}', campus, bldg)
+get(Rack, name='Bern Freiluft', site=campus, defaults={'status': 'reserved'})  # rack without location
+
+# Thun: no locations, one rack directly on the site
+thun_rack = get(Rack, name='T-01', site=thun)
+device('sw-thun-01', thun, rack=thun_rack)
+device('fw-thun-01', thun)
+
+# RZ: hall with two rooms
+hall = tree(Location, 'RZ Halle', site=dc)
+for room_name in ('Serverraum 1', 'Serverraum 2'):
+    room = tree(Location, room_name, hall, site=dc, status='active')
+    for i in range(1, 4):
+        rack = get(Rack, name=f'RZ-{room_name[-1]}-{i:02d}', site=dc, defaults={'location': room})
+        device(f'srv-rz-{room_name[-1]}-{i:02d}', dc, room, rack)
+tree(Location, 'Lager', site=dc, status='retired')
+
+tree(Location, 'Werkstatt', site=lab)
+
+print('seeded')

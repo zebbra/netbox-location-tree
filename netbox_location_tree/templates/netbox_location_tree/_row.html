@@ -1,0 +1,9 @@
+<span class="lt-chev">{% if node.has_children %}<i class="mdi mdi-chevron-right"></i>{% endif %}</span>
+<span class="lt-name">
+  <i class="mdi {{ node.icon }} text-secondary"></i>
+  {% if node.url %}<a href="{{ node.url }}">{{ node.label }}</a>{% else %}<span class="fst-italic">{{ node.label }}</span>{% endif %}
+  {% if node.status %}{% badge node.status bg_color=node.status_color %}{% endif %}
+</span>
+{% for c in node.count_list %}
+  <span class="lt-count">{% if c is None %}{% elif c.value %}<a href="{{ c.url }}">{{ c.value }}</a>{% else %}<span class="text-secondary">0</span>{% endif %}</span>
+{% endfor %}
