@@ -1,6 +1,7 @@
 # Demo data: a region tree, site groups, a campus with buildings, floors and rooms, a site without region.
 # Idempotent: rerunning keeps existing objects.
-from extras.models import Tag
+from django.contrib.contenttypes.models import ContentType
+from extras.models import CustomField, CustomFieldChoiceSet, Tag
 from dcim.models import Device, DeviceRole, DeviceType, Location, Manufacturer, Rack, Region, Site, SiteGroup
 
 
@@ -93,5 +94,17 @@ for slug, objs in FIXME.items():
     tag = get(Tag, slug=slug, defaults={'name': slug, 'color': 'ff5722'})
     for obj in objs:
         obj.tags.add(tag)
+
+# Region custom field status, as in the BIT NetBox
+STATUS = {'active': 'green', 'decommissioning': 'orange', 'planned': 'blue', 'retired': 'red', 'staging': 'cyan'}
+cs = get(CustomFieldChoiceSet, name='Region Status', defaults={
+    'extra_choices': [[v, v.capitalize()] for v in STATUS], 'choice_colors': STATUS})
+cf = get(CustomField, name='status', defaults={'type': 'select', 'choice_set': cs})
+cf.object_types.add(ContentType.objects.get_for_model(Region))
+for name, status in (('Schweiz', 'active'), ('Bern', 'active'), ('Zuerich', 'planned'), ('Deutschland', 'retired')):
+    r = Region.objects.get(name=name)
+    if not r.custom_field_data.get('status'):
+        r.custom_field_data['status'] = status
+        r.save()
 
 print('seeded')

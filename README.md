@@ -23,7 +23,8 @@ covers this; the closest, netbox-folderview, does a tree for IP prefixes only.
   without region*. A toggle switches to site groups as the top levels. The menu entry sits under
   *Organization › Sites*, after *Locations*. NetBox has no API for that, so the plugin appends it to
   the core menu at startup; if the core menu layout changes, it falls back to the Plugins menu.
-- Per node: link, status badge (sites, locations, racks), counts of sites / locations / racks /
+- Per node: link, status badge (sites, locations, racks; regions from the
+  custom field `status`, label and color from its choice set), counts of sites / locations / racks /
   devices in the subtree. A count links to the NetBox list filtered to exactly those objects.
 - **Count tag**: pick one tag (e.g. `fixme`) and every node gets a *Tagged* column with the number
   of sites, locations, racks and devices carrying it in its subtree, the node itself included
@@ -52,6 +53,7 @@ PLUGINS_CONFIG = {
         "max_children": 500,  # children per group rendered on one expand
         "organization_menu": True,  # False: entry in the Plugins menu instead of Organization › Sites
         "default_tag": None,  # tag slug preselected in "Count tag"
+        "region_status_field": "status",  # region custom field shown as status badge, colors from its choice set
     },
 }
 ```

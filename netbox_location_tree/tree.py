@@ -5,13 +5,15 @@ subqueries on the child querysets, so an expand costs a fixed number of queries 
 children it has. Subtrees of regions, site groups and locations use the MPTT columns (tree_id, lft, rght).
 """
 from dataclasses import dataclass, field
+from functools import cached_property
 from urllib.parse import urlencode
 
+from django.contrib.contenttypes.models import ContentType
 from django.db.models import Exists, F, Func, IntegerField, OuterRef, Subquery
 from django.urls import reverse
 
 from dcim.models import Device, Location, Rack, Region, Site, SiteGroup
-from extras.models import Tag
+from extras.models import CustomField, Tag
 
 COUNT_KEYS = ('sites', 'locations', 'racks', 'devices')
 LIST_VIEWS = {
@@ -144,8 +146,9 @@ def _scopes(kind):
 
 
 class TreeBuilder:
-    def __init__(self, user, max_children=500, tag=None):
+    def __init__(self, user, max_children=500, tag=None, region_status_field='status'):
         self.user = user
+        self.region_status_field = region_status_field
         self.max_children = max_children
         self.tag = tag  # slug; objects carrying it are counted in the "Tagged" column
         self.query = urlencode({'tag': tag}) if tag else ''
@@ -205,8 +208,25 @@ class TreeBuilder:
     def _status(self, obj):
         return {'status': obj.get_status_display(), 'status_color': obj.get_status_color()}
 
+    @cached_property
+    def region_status_cf(self):
+        """The region custom field shown as status badge (a selection field with a choice set), or None."""
+        if not self.region_status_field:
+            return None
+        return CustomField.objects.filter(
+            name=self.region_status_field, object_types=ContentType.objects.get_for_model(Region),
+        ).select_related('choice_set').first()
+
+    def _region_status(self, r):
+        cf = self.region_status_cf
+        value = r.custom_field_data.get(cf.name) if cf else None
+        if not value:
+            return {}
+        return {'status': cf.get_choice_label(value), 'status_color': cf.get_choice_color(value) or 'gray'}
+
     def region_node(self, r):
-        return self._node('region', r, {'region_id': r.pk}, has_children=r.rght - r.lft > 1 or r.n_sites > 0)
+        return self._node('region', r, {'region_id': r.pk}, has_children=r.rght - r.lft > 1 or r.n_sites > 0,
+                          **self._region_status(r))
 
     def sitegroup_node(self, g):
         return self._node('sitegroup', g, {'site_group_id': g.pk}, has_children=g.rght - g.lft > 1 or g.n_sites > 0)

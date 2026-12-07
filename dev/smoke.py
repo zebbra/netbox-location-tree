@@ -54,6 +54,9 @@ try:
             'Schweiz': (3, 36, 32, 34, True),
             'Sites without region': (1, 1, 0, 0, True),
         })
+        status = {n.label: (n.status, n.status_color) for n in roots}
+        check(status['Deutschland'] == ('Retired', 'red') and status['Schweiz'] == ('Active', 'green')
+              and status['Sites without region'] == (None, None), f'region status badges: {status}')
         bulk = Region.objects.filter(slug='bulk').exists()  # bulk.py sites have no group
         expect('roots by group', [n for n in b.roots('group') if not (bulk and n.kind == 'nogroup')], {
             'Campus': (1, 32, 25, 26, True),

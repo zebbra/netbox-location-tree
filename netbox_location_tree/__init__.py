@@ -1,6 +1,6 @@
 from netbox.plugins import PluginConfig
 
-__version__ = '0.1.0'
+__version__ = '0.2.0'
 
 
 class LocationTreeConfig(PluginConfig):
@@ -18,6 +18,8 @@ class LocationTreeConfig(PluginConfig):
         'organization_menu': True,
         # Tag slug counted in the "Tagged" column when the page has no ?tag= selection
         'default_tag': None,
+        # Region custom field shown as status badge (label and color from its choice set); None hides it
+        'region_status_field': 'status',
     }
 
     def ready(self):

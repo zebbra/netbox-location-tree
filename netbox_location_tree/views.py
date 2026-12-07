@@ -22,6 +22,7 @@ def selected_tag(request):
 def builder(request):
     return TreeBuilder(
         request.user, get_plugin_config('netbox_location_tree', 'max_children'), tag=selected_tag(request),
+        region_status_field=get_plugin_config('netbox_location_tree', 'region_status_field'),
     )
 
 
